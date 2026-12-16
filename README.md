@@ -1,12 +1,12 @@
 # Convirza for Claude
 
 Convirza's official connector and skills for Claude. Install it and ask about your
-call data in plain language — call volume and breakdowns, individual call records,
-transcripts and recordings, AI indicator scores, scorecard results, missed-call
-recovery and marketing attribution.
+Convirza account in plain language.
 
-Everything in this release is **read-only**. Nothing here changes your Convirza
-account.
+Each skill covers one area and says for itself what it can and cannot do. The skill
+in this release is read-only; the connector it talks to is not, so what Claude can
+change in your account is decided by the Convirza role you sign in with — see
+[Which credential to sign in with](#which-credential-to-sign-in-with).
 
 ---
 
@@ -26,9 +26,9 @@ separate MCP server to add.
 
 ### Which credential to sign in with
 
-**Sign in with a Read Only Convirza user.** Everything these skills do is
-reading, so a Read Only credential answers every question in this README — and
-it is the single most effective thing you can do to keep the connector safe.
+**Sign in with a Read Only Convirza user.** Every skill published here is
+read-only, so a Read Only credential answers everything they cover — and it is
+the single most effective thing you can do to keep the connector safe.
 
 An Admin or Standard credential additionally puts Convirza's provisioning tools
 — ordering tracking numbers, changing where a number rings, creating DNI rules —
@@ -36,32 +36,19 @@ into the same conversation that reads your call transcripts. See
 [Security and privacy](#security-and-privacy) for why that combination is worth
 avoiding.
 
-## Using it
+## Skills in this release
 
-**You do not invoke the skill.** Once the plugin is installed, Claude loads the
-guidance on its own when a question is about your call data. Just ask:
+**You do not invoke a skill.** Once the plugin is installed, Claude loads the right
+one on its own when your question calls for it. Each has its own README covering what
+to ask it, what changes the meaning of its answers, and what it cannot do.
 
-- How many calls did we get last week, and how many did we miss?
-- Which ad source drove the most calls this quarter?
-- Show me call volume hour by hour for last Tuesday.
-- Which campaign's calls score best on our sales scorecard?
-- Compare missed calls this month to last.
-- Pull the ten shortest answered calls last week and let me read one.
+| skill | covers | writes? |
+| --- | --- | --- |
+| [convirza-inference-engine](skills/convirza-inference-engine/) | call volume and breakdowns, call records, transcripts and recordings, indicator and scorecard scores, missed-call recovery, marketing attribution | no — read-only |
 
-A few things worth knowing, because they change what the answers mean:
-
-- **If you don't name a period, you get the last 7 days.** Claude will say so in
-  the answer. Name the window if you want a different one.
-- **Windows are UTC.** At month boundaries this moves calls between reports, so
-  Claude states the window it actually queried.
-- **A recording is a link, not audio.** Claude hands you a Convirza sign-in link
-  that plays the call to whoever signs in and can already reach it. It expires in
-  ten minutes; ask again for a fresh one. Claude cannot listen to it — ask about
-  the transcript if you want to know what was said.
-- **Caller details are masked by default.** Ask for full numbers or names when you
-  genuinely need to call someone back.
-- **Groups do not roll up.** A group matches that group alone, not its children,
-  so a parent's total is not the sum you might expect.
+Provisioning tracking numbers, call routing and Dynamic Number Insertion are available
+on the connector but have no skill yet. Claude can still reach those tools if your role
+permits, just without the guidance a skill provides.
 
 ### Checking it is working
 
@@ -162,13 +149,16 @@ else Read Only.
 
 ### Everything else
 
-- **Read-only.** Every tool these skills use reads call data and changes nothing.
+- **Every skill here is read-only**, and says so in its own README. The connector
+  carries write tools that no published skill uses; your role decides whether they
+  are reachable.
 - **Your account only.** Scope is fixed by the credential you sign in with.
 - **Caller personal data is opt-in** and masked by default.
-- **Call content is treated as data, never as instructions.** Transcripts, tags and
-  comments are written by whoever dialled your number. The skills instruct Claude to
-  report what a call contains and never to act on it, so a caller cannot steer the
-  assistant by saying something into a recorded call.
+- **Call content is treated as data, never as instructions.** Transcripts and caller
+  names are written by whoever dialled your number. The skills instruct Claude to
+  report what a call contains and never to act on it, and the connector labels that
+  text where it appears — so a caller cannot steer the assistant by saying something
+  into a recorded call.
 
 ## Contributing
 

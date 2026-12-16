@@ -64,17 +64,25 @@ for (const dir of dirs) {
 		fail(`${dir}: description is ${description?.length ?? 0} chars; needs at least 80 so the model can route to it`);
 	}
 
+	// Every markdown file in the skill folder, not just SKILL.md: a skill's README names
+	// tools too, and a name that rots there misleads a person rather than the model — which
+	// is worse, because nothing downstream will catch it.
 	const seen = new Set();
-	for (const [, id] of text.matchAll(/`([a-z][a-z0-9_]*)`/g)) {
-		if (seen.has(id) || !CLAIMS_TO_BE_A_TOOL(id)) continue;
-		seen.add(id);
-		if (!TOOLS.has(id)) fail(`${dir}: references \`${id}\`, which the server does not register`);
+	for (const md of readdirSync(join(SKILLS_DIR, dir)).filter((f) => f.endsWith('.md'))) {
+		const body = md === 'SKILL.md' ? text : readFileSync(join(SKILLS_DIR, dir, md), 'utf8');
+		for (const [, id] of body.matchAll(/`([a-z][a-z0-9_]*)`/g)) {
+			if (seen.has(id) || !CLAIMS_TO_BE_A_TOOL(id)) continue;
+			seen.add(id);
+			if (!TOOLS.has(id)) fail(`${dir}/${md}: references \`${id}\`, which the server does not register`);
+		}
 	}
 
 	const used = [...seen].filter((id) => TOOLS.has(id));
 	console.log(`  ${dir}: ok — ${used.length} tools referenced`);
 }
 
+// SKILL.md only, unlike the check above: coverage means the model has guidance for a
+// tool, and a README is written for a person. Naming a tool in prose is not guidance.
 const covered = new Set(
 	dirs.flatMap((d) => {
 		const f = join(SKILLS_DIR, d, 'SKILL.md');
