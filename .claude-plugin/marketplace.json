@@ -1,0 +1,12 @@
+{
+	"name": "convirza",
+	"description": "Convirza's official connector and skills for Claude.",
+	"owner": { "name": "Convirza", "url": "https://www.convirza.com" },
+	"plugins": [
+		{
+			"name": "convirza",
+			"source": "./",
+			"description": "Connect Claude to your Convirza account and ask questions about your call data."
+		}
+	]
+}

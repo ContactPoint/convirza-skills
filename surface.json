@@ -1,0 +1,24 @@
+{
+	"surfaceVersion": 2,
+	"endpoint": "https://connect.convirza.com/mcp/v2",
+	"generated": "2026-12-16",
+	"note": "Tool names only. Generated from the Convirza MCP server at the endpoint above, and used to check that every tool a skill names is one the server actually registers. Descriptions and input schemas are deliberately not published here: Claude reads them from the live server at connect time, so a copy would only go stale.",
+	"tools": [
+		"account_get_overview",
+		"calls_get",
+		"calls_indicators",
+		"calls_scored",
+		"calls_search",
+		"calls_stats",
+		"campaigns_list",
+		"dni_list",
+		"dni_setup",
+		"numbers_list",
+		"numbers_search_available",
+		"numbers_setup",
+		"numbers_update_routing",
+		"reports_attribution",
+		"reports_missed_opportunities",
+		"users_list"
+	]
+}

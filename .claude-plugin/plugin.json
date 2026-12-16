@@ -1,0 +1,9 @@
+{
+	"name": "convirza",
+	"version": "2.0.0",
+	"description": "Convirza call analytics for Claude. Ask about call volume and breakdowns, individual call records, transcripts and recordings, AI indicator scores, scorecard results, missed-call recovery and marketing attribution.",
+	"author": { "name": "Convirza", "url": "https://www.convirza.com" },
+	"homepage": "https://github.com/ContactPoint/convirza-skills",
+	"license": "MIT",
+	"keywords": ["convirza", "call-tracking", "call-analytics", "mcp"]
+}
