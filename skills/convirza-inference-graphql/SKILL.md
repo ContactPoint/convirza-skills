@@ -125,11 +125,31 @@ where they are:
 > chmod 600 ~/.convirza/credentials.json
 > ```
 >
-> On claude.ai there is no home directory to save to, and this chat cannot see
-> your computer's folders. Either attach the file to your next message, or add it
-> to a claude.ai project's knowledge and ask from inside that project — the
-> project route means every conversation there can read it, rather than attaching
-> it each time.
+> Or set them in the environment instead, which leaves nothing on disk:
+>
+> ```bash
+> export CONVIRZA_API_KEY=...
+> export CONVIRZA_API_SECRET=...
+> ```
+
+**First work out whose machine you are on.** If `~` is a cloud sandbox rather than
+the user's own computer — a claude.ai conversation, or a cloud Claude Code session
+— then a file they saved at `~/.convirza/credentials.json` on their laptop is on a
+different machine and nothing you do in the shell will reach it. Saying "save it to
+`~/.convirza`" there is wrong advice: the file would vanish with the session, and
+they cannot fill it in without typing the secret into the chat, which they must not
+do.
+
+In a cloud session, offer these instead, in this order:
+
+> - **Set them as environment variables** for the session, if the surface lets you
+>   configure them. Nothing is written to disk and nothing appears in the
+>   conversation.
+> - **Attach `credentials.json` to your next message.** Simplest for one question.
+> - **Add it to a claude.ai project's knowledge** and ask from inside that project,
+>   so every conversation there can read it.
+> - **Or run me in Claude Code on your own computer**, where
+>   `~/.convirza/credentials.json` is found automatically.
 
 Then stop and wait. Do not go hunting through the filesystem, and do not read a
 file the user did not point you at. If they would rather keep it somewhere else,
