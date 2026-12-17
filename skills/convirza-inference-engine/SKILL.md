@@ -18,18 +18,20 @@ Keep it to roughly this shape:
 > Welcome to the Convirza Inference Engine. Ask me about your call data — for
 > example:
 > - How many calls did we get last week, and how many did we miss?
-> - Which ad source drove the most calls this quarter?
-> - Show me call volume hour by hour for last Tuesday.
 > - Which campaign's calls score best on our sales scorecard?
 > - Who are our three lowest-scoring agents, and why?
-> - Compare missed calls this month to last.
-> - Pull the ten shortest answered calls last week and let me read one.
+> - Which indicators drag our scores down the most this quarter?
+> - Has our scorecard pass rate improved month over month?
+> - Which calls did the AI flag as missed opportunities this month?
+> - Pull the ten lowest-scoring answered calls last week and let me read one.
 >
 > What would you like to know, and over what period?
 
-These are the questions the client deck leads with, so the skill and the
-pitch stay in step. The last one is the shape of the whole thing: a number, the
-handful of calls behind it, and the transcript of the one that explains it.
+These are the questions the client deck leads with, so the skill and the pitch
+stay in step — and they are deliberately identical to the list in
+`convirza-inference-graphql`. If you change one, change both. The last one is the
+shape of the whole thing: a number, the handful of calls behind it, and the
+transcript of the one that explains it.
 
 What does not belong here is the operating rules — the window, the scope, the
 UTC declaration. Those are answer-time declarations that belong next to a

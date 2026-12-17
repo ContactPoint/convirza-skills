@@ -16,11 +16,12 @@ You do not invoke this skill. Once the plugin is installed, Claude loads it on i
 when a question is about your call data. Just ask:
 
 - How many calls did we get last week, and how many did we miss?
-- Which ad source drove the most calls this quarter?
-- Show me call volume hour by hour for last Tuesday.
 - Which campaign's calls score best on our sales scorecard?
-- Compare missed calls this month to last.
-- Pull the ten shortest answered calls last week and let me read one.
+- Who are our three lowest-scoring agents, and why?
+- Which indicators drag our scores down the most this quarter?
+- Has our scorecard pass rate improved month over month?
+- Which calls did the AI flag as missed opportunities this month?
+- Pull the ten lowest-scoring answered calls last week and let me read one.
 
 That last one is the shape of most sessions: a number, the handful of calls behind it,
 and the transcript of the one that explains it.

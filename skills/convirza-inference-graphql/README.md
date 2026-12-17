@@ -17,18 +17,40 @@ itself from Convirza API credentials you already keep, so **you never type a sec
 the conversation**. Point it at them once and it handles the rest — exchanging them for
 a token, saving it, and renewing it when it expires.
 
-It looks in this order and stops at the first it finds:
-
-1. `CONVIRZA_API_KEY` and `CONVIRZA_API_SECRET` in your environment
-2. the path in `CONVIRZA_CREDENTIALS`
-3. `~/.convirza/credentials.json`
-
-If none are there it asks you where to look. The file can be JSON with `api_key` and
-`api_secret`, or plain `KEY=VALUE` lines.
-
 Create the credential at **Portal → API Access**, and make it **Read Only** — it is
 enough for everything here, and it limits what a leaked token could do. See the
 [security notes](../../README.md#security-and-privacy) for the rest.
+
+### In Claude Code
+
+Save it once at `~/.convirza/credentials.json`:
+
+```bash
+mkdir -p ~/.convirza && chmod 700 ~/.convirza
+cat > ~/.convirza/credentials.json <<'JSON'
+{ "api_key": "your-key", "api_secret": "your-secret" }
+JSON
+chmod 600 ~/.convirza/credentials.json
+```
+
+That is the whole setup. The skill finds it, exchanges it for a token, saves the
+token, and reuses it — so you are not asked again for a week, and never asked for
+the credential twice.
+
+Prefer environment variables? Set `CONVIRZA_API_KEY` and `CONVIRZA_API_SECRET` and
+skip the file. Keeping it somewhere else? Put the path in `CONVIRZA_CREDENTIALS`, or
+just tell Claude where it is.
+
+### On claude.ai
+
+There is no home directory to save to, so add the credentials file to your
+**project's knowledge** and work in that project. Every conversation there can read
+it.
+
+Note that the workspace does not carry over between conversations, so the sign-in
+happens once per conversation rather than once a week, and your API secret will
+appear in the command that exchanges it. Claude will say so before it runs. This is
+the reason to use a Read Only credential you can revoke.
 
 This needs the sandbox to reach the internet, which is on by default. Some organisations
 turn network egress off or restrict it to an allowlist; there, use
@@ -36,18 +58,32 @@ turn network egress off or restrict it to an allowlist; there, use
 
 ## What you can ask
 
-You do not invoke this skill — Claude loads it when a question needs a cut the
-ready-made tools cannot express:
+You do not invoke this skill. Claude loads it on its own when a question is about
+your call data and the connector cannot answer it — either because the cut does not
+match a ready-made tool, or because the connector is not available. Just ask:
+
+- How many calls did we get last week, and how many did we miss?
+- Which campaign's calls score best on our sales scorecard?
+- Who are our three lowest-scoring agents, and why?
+- Which indicators drag our scores down the most this quarter?
+- Has our scorecard pass rate improved month over month?
+- Which calls did the AI flag as missed opportunities this month?
+- Pull the ten lowest-scoring answered calls last week and let me read one.
+
+That last one is the shape of most sessions: a number, the handful of calls behind it,
+and the transcript of the one that explains it.
+
+Because it builds its own queries, it also takes cuts the ready-made tools cannot
+express — an arbitrary pair of groupings, a filter on several indicators at once, or
+transcript segments with who spoke when:
 
 - Average scorecard total by campaign by month, for answered calls over two minutes.
 - Which calls last quarter scored under 40 on one indicator and over 70 on another?
-- Call volume by day of week by ad source for Q4.
 - Top ten routes by average indicator score — but show me their call counts, not scores.
-- Break the last month down by hour of day and tell me when we miss the most.
-- Show me that call's transcript as speaker turns with timings.
 
-The last two are the shapes that are awkward anywhere else: an arbitrary pair of
-groupings, and transcript segments with who spoke when.
+Breakdowns come back as a chart, not a wall of numbers — interactive where your
+client can render one, text bars where it cannot. A list of calls comes back as a
+table. Ask for a table instead if you want values you can copy out.
 
 ## Things that change what an answer means
 
