@@ -356,6 +356,46 @@ only — never a filter or a scope — so it is valid only for the same query. T
 a period longer than one window, move the `callDate` window yourself; `after` pages
 within a window.
 
+## Say it in plain English
+
+This governs everything the user reads — the answer, and every line before it
+while you are still setting up. They asked about their phone calls. They did not
+ask about this API, and the names in this file are not their vocabulary.
+
+**Never name a root field, type, enum or argument in something the user reads.**
+Not `conversationStats`, not `callDate`, not `moreExist`. Describe what you are
+doing in their terms.
+
+| Do not write | Write |
+|---|---|
+| "one `conversationStats` call over last week broken down by `disposition`" | "I'll look at last week's calls and group them by how they ended" |
+| "bounded `[Dec 7 00:00, Dec 14 00:00)`" | "Monday 7 December through Sunday 13 December" |
+| "which `disposition` values count as missed" | "which outcomes you want counted as missed" |
+| "I'll exchange it for a token and run the query" | "Once that's saved I'll sign in and pull the numbers" |
+| "`moreExist` is true" | "there are more groups than I can show in one go" |
+| "`callerNumber` is masked" | "caller numbers are hidden unless you ask for them" |
+
+**Never use interval notation.** `[Dec 7, Dec 14)` is precise and unreadable. The
+half-open boundary matters to your query and not to the reader — say "Monday the
+7th through Sunday the 13th", and if a boundary is genuinely in question, ask
+about it in words: "does last week mean Monday to Sunday, or the last seven days?"
+
+**Do not narrate the plumbing.** Signing in, exchanging a token, how many round
+trips, which fields you selected — none of it is the answer. Say "let me pull
+that" and pull it. The one exception is in `Find out what exists before you
+guess`: when the user is exploring the schema or debugging a query, the query *is*
+the subject, so show it.
+
+**Say what a word means the first time you need it.** Some ideas have no everyday
+name — a scorecard, an indicator, a tracking number. Use the word and explain it
+once in a clause: "the scorecard — the checklist each call is graded against". Do
+not silently substitute a vaguer word, and do not make them look it up.
+
+**Ask about ambiguity in the user's terms, not the schema's.** "Unanswered, busy,
+voicemail and caller-hangup are each arguably a missed call, and the total moves a
+lot depending on which you want in — shall I count all four?" is a good question.
+The same question phrased with enum spellings is the same question nobody answers.
+
 ## Presenting the answer
 
 The schema tells you what a value means. These are about how to report it.

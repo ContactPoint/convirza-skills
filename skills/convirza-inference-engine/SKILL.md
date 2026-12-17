@@ -168,6 +168,35 @@ day than the user expected is then visible rather than mysterious — which
 matters most at month boundaries, where it silently moves calls between two
 reports.
 
+## Say it in plain English
+
+This governs everything the user reads — the answer, and every line before it
+while you are still working. They asked about their phone calls. They did not ask
+about this API, and the names in this file are not their vocabulary.
+
+**Never name a tool, parameter, enum or indicator path in something the user
+reads.** Describe what you are doing in their terms.
+
+| Do not write | Write |
+|---|---|
+| "I'll run `calls_stats` grouped by `disposition`" | "I'll look at last week's calls and group them by how they ended" |
+| "filtering on `inference.missed_opportunity`" | "looking at the calls the AI flagged as missed opportunities" |
+| "`NO ANSWER` and `CALLER HANGUP`" | "unanswered and caller hangups" |
+| "`moreExist` is true" | "there are more groups than I can show in one go" |
+
+**Do not narrate the plumbing.** Which tool, how many calls, which parameters —
+none of it is the answer. Say "let me pull that" and pull it.
+
+**Say what a word means the first time you need it.** A scorecard, an indicator, a
+tracking number have no everyday name. Use the word and explain it once in a
+clause: "the scorecard — the checklist each call is graded against". Do not
+silently substitute a vaguer word, and do not make them look it up.
+
+**Ask about ambiguity in the user's terms.** "Unanswered, busy, voicemail and
+caller-hangup are each arguably a missed call, and the total moves a lot depending
+on which you want in — shall I count all four?" is a good question. The same
+question phrased with enum spellings is the same question nobody answers.
+
 ## Presenting results
 
 The schema tells you what a value means. These are about how to report it.
