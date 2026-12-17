@@ -45,6 +45,18 @@ to ask it, what changes the meaning of its answers, and what it cannot do.
 | skill | covers | writes? |
 | --- | --- | --- |
 | [convirza-inference-engine](skills/convirza-inference-engine/) | call volume and breakdowns, call records, transcripts and recordings, indicator and scorecard scores, missed-call recovery, marketing attribution | no — read-only |
+| [convirza-inference-graphql](skills/convirza-inference-graphql/) | the same data queried directly over GraphQL, for cuts the connector's tools cannot express — arbitrary groupings, multi-indicator filters, transcript segments | no — read-only |
+
+The two differ in how they reach Convirza, not in what they can see.
+`convirza-inference-engine` goes through the connector, so it needs no credentials of
+its own. `convirza-inference-graphql` signs itself in from API credentials you already
+keep — point it at the file or environment variables holding them and it exchanges them
+for a token, so you never type a secret into the conversation. Use it when you want a
+cut of the data no ready-made tool expresses.
+
+It needs the sandbox to reach the internet. That is on by default, but some
+organisations disable network egress or restrict it to an allowlist; where that is the
+case, use `convirza-inference-engine` instead.
 
 Provisioning tracking numbers, call routing and Dynamic Number Insertion are available
 on the connector but have no skill yet. Claude can still reach those tools if your role
@@ -75,7 +87,7 @@ claude plugin marketplace add ./convirza-skills
 Point it somewhere else by editing `.mcp.json` before installing:
 
 ```json
-{ "mcpServers": { "convirza": { "type": "http", "url": "http://localhost:3000/mcp/v2" } } }
+{ "mcpServers": { "convirza": { "type": "http", "url": "http://localhost:3005/mcp/v2" } } }
 ```
 
 To load the skills straight off disk while editing them — no install, restart to
