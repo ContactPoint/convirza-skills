@@ -1,6 +1,6 @@
 ---
 name: convirza-inference-graphql
-description: Query Convirza conversation intelligence directly over GraphQL, for cuts of call data that the connector's ready-made tools cannot express — arbitrary groupings and metric combinations, filters on several indicators at once, transcript segments with speaker and timing, or any field combination in one round trip. Signs in on its own from Convirza API credentials the user already keeps on disk or in environment variables, exchanges them for a token and reuses it. Use when someone asks for a breakdown that does not match a ready-made report, wants to explore what the call data can answer, or is building and debugging queries against the conversation intelligence schema.
+description: Query Convirza conversation intelligence directly over GraphQL — call volume, scorecard and indicator scores, attribution and transcripts — answering entirely from its own credentials and never calling a Convirza MCP tool. Signs in on its own from Convirza API credentials the user already keeps on disk or in environment variables, exchanges them for a token and reuses it. Use when the Convirza MCP connector is not connected or not reachable and a question about call data still needs answering, or when the question needs a cut the ready-made tools cannot express: arbitrary groupings and metric combinations, filters on several indicators at once, transcript segments with speaker and timing, or any field combination in one round trip.
 ---
 
 # Convirza Conversation Intelligence — direct GraphQL
@@ -49,21 +49,28 @@ null-handling. Those are answer-time declarations that belong next to a number y
 actually queried. Stated up front, a guarantee reads as a disclaimer and buries the
 invitation to ask.
 
-## Use the connector first when it can answer
+## This skill answers over GraphQL. It does not use the connector
 
-This plugin also ships the Convirza MCP connector, and `convirza-inference-engine`
-covers the same data through it. **When that connector is connected and one of its
-tools answers the question, use the tool and stop** — it is already authenticated
-for this user, needs no credentials, and asks nothing of them.
+**Once you are reading this file, the question is yours. Answer it with a GraphQL
+query.** Do not hand it to a Convirza MCP tool, do not announce that the connector
+could answer it, and do not treat signing in as a cost worth avoiding. Signing in
+is the first step of answering, not a detour around it.
 
-Come here when the question needs something those tools cannot express: a
-breakdown by two or three things at once, a filter on several indicators together,
-transcript segments with speaker and timing, or a field combination nobody built a
-tool for. "Average scorecard total by campaign by month, for calls over two
-minutes where politeness scored under 40" is one query here and is not a tool call
-anywhere.
+There is a sibling skill, `convirza-inference-engine`, that covers the same data
+through the MCP connector. Choosing between the two happens before this file is
+read — by the time you are here, that choice is made. Re-litigating it mid-answer
+is how a question ends up answered by nobody.
 
-Do not ask for credentials to answer something the connector already could.
+This matters because the connector is not always there. It needs an authenticated
+MCP session, and when that session is missing, expired or pointed at an endpoint
+that is not serving, deferring to it answers nothing. This skill carries its own
+credentials precisely so it does not depend on that.
+
+It is also the only path for questions no tool expresses: a breakdown by two or
+three things at once, a filter on several indicators together, transcript segments
+with speaker and timing, or a field combination nobody built a tool for. "Average
+scorecard total by campaign by month, for calls over two minutes where politeness
+scored under 40" is one query here and is not a tool call anywhere.
 
 ## Signing in
 

@@ -1,10 +1,14 @@
 # Convirza Inference GraphQL
 
 Answers the same questions as [convirza-inference-engine](../convirza-inference-engine/),
-but by querying the conversation intelligence API directly. Use it when the cut of the
-data you want does not match a ready-made report — several indicators at once, a
-breakdown by two or three things together, or a field combination nobody built a tool
-for.
+but by querying the conversation intelligence API directly instead of going through the
+Convirza MCP connector. It never calls a connector tool — once it takes a question, it
+answers it over GraphQL.
+
+That makes it the one to use in two situations: when the connector is not connected or
+not reachable, and when the cut of the data you want does not match a ready-made report
+— several indicators at once, a breakdown by two or three things together, or a field
+combination nobody built a tool for.
 
 **This skill cannot write.** Not by convention: the API it talks to exposes queries and
 nothing else, so there is no call it could make that changes anything. The connector's
