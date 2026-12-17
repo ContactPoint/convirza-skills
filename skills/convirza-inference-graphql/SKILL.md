@@ -96,8 +96,10 @@ the first that exists:
 1. `~/.convirza/credentials.json` — the documented location
 2. `CONVIRZA_API_KEY` and `CONVIRZA_API_SECRET` in the environment
 3. the path in `$CONVIRZA_CREDENTIALS`, for anyone keeping them elsewhere
-4. credentials visible to you as context rather than as a file — a claude.ai
-   project has no path on disk; see the rule below
+4. credentials the user attached to the message, or put in a claude.ai project's
+   knowledge — an attachment may land in the sandbox as a real file, while project
+   knowledge arrives as context with no path on disk; either is fine, see the rule
+   below
 
 Either shape works:
 
@@ -123,8 +125,11 @@ where they are:
 > chmod 600 ~/.convirza/credentials.json
 > ```
 >
-> On claude.ai there is no home directory to save to — add the file to your
-> project's knowledge instead.
+> On claude.ai there is no home directory to save to, and this chat cannot see
+> your computer's folders. Either attach the file to your next message, or add it
+> to a claude.ai project's knowledge and ask from inside that project — the
+> project route means every conversation there can read it, rather than attaching
+> it each time.
 
 Then stop and wait. Do not go hunting through the filesystem, and do not read a
 file the user did not point you at. If they would rather keep it somewhere else,

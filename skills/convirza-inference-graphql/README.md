@@ -47,9 +47,14 @@ just tell Claude where it is.
 
 ### On claude.ai
 
-There is no home directory to save to, so add the credentials file to your
-**project's knowledge** and work in that project. Every conversation there can read
-it.
+There is no home directory to save to, and the chat runs in a cloud workspace that
+cannot see your computer's folders — a `credentials.json` on your own machine will
+not reach it. Two ways to get it there:
+
+- **Attach the file to your message** with the paperclip button. Simplest for a
+  one-off.
+- **Add it to a project's knowledge** and ask from inside that project. Every
+  conversation there can read it, so you only do it once.
 
 Note that the workspace does not carry over between conversations, so the sign-in
 happens once per conversation rather than once a week, and your API secret will
