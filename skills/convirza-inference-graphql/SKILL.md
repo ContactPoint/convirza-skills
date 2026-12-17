@@ -646,10 +646,24 @@ name — a scorecard, an indicator, a tracking number. Use the word and explain 
 once in a clause: "the scorecard — the checklist each call is graded against". Do
 not silently substitute a vaguer word, and do not make them look it up.
 
-**Ask about ambiguity in the user's terms, not the schema's.** "Unanswered, busy,
-voicemail and caller-hangup are each arguably a missed call, and the total moves a
-lot depending on which you want in — shall I count all four?" is a good question.
-The same question phrased with enum spellings is the same question nobody answers.
+**A missed call is `NO ANSWER` or `CALLER HANGUP`.** Those two, and nothing else.
+`ANSWERED` was answered, `HANGUP` is the business ending the call, `VOICEAGENT`
+was handled. This is settled — do not ask the user which outcomes to count, and
+do not quietly pick a different set.
+
+Say which outcomes went into the number, in their words rather than the schema's:
+"103 missed last week — 100 callers hung up before anyone picked up, and 3 rang
+out." That makes the figure checkable without making them define it first.
+
+`BUSY`, `FAILED` and `VOICEMAIL` are not covered by that rule. When a period
+contains any, give them their own line rather than folding them into either
+total, and say you have done so — they are uncommon, and silently choosing a side
+moves the headline.
+
+**Ask about genuine ambiguity in the user's terms, not the schema's.** "Last week"
+can mean the calendar week or the last seven days, and on a Wednesday those are
+different sets of calls — worth one short question. The same question phrased in
+field names is the same question nobody answers.
 
 ## Presenting the answer
 
