@@ -277,9 +277,17 @@ That is one request where the obvious approach is three.
 - **A lookup whose answer you need in order to write the next query.** You cannot
   filter on an indicator path in the same document that discovers it. Fetch the
   vocabulary alongside something else useful rather than on its own.
-- **Widening a window after a narrow one came back.** Batching a risky year-wide
-  aggregate with a safe month does not help: the slow field holds the whole
-  request open, so you wait for the worst one either way.
+
+That is the only one. In particular, **different window sizes are not a reason to
+go serial** — see *Aggregates*. Sending a month, a quarter and a year together
+costs the slowest of the three; sending them in turn costs all three plus the time
+to compose each request, and a timeout on the year loses nothing either way
+because the other two still come back in the same response.
+
+**A refused document is not a reason to retreat to one query at a time.** If the
+schema rejects something, read the error, fix that field, and send the corrected
+document — still batched. Answering the next ten questions one at a time because
+one was malformed turns a single mistake into a minute of waiting.
 
 What is rejected is HTTP-level batching — an array of operations in one body.
 Multiple root fields inside one document are fine up to ten.
@@ -390,18 +398,46 @@ query ($filter: ConversationFilter!) {
   scored on thirty indicators lands in thirty groups. `callCount` still counts
   conversations, once per group.
 
-**Start at one month and widen from there.** This is the rule that keeps wide
-queries answerable. An aggregate scans the whole window rather than stopping at a
+**Wide windows are the expensive shape — ask for the sizes side by side, not one
+after another.** An aggregate scans the whole window rather than stopping at a
 page, and grouping by `INDICATOR` or `SCORECARD` multiplies that scan by every
-indicator or scorecard a conversation has — a year grouped by indicator is the one
-shape that reliably times out. So unless the user named a period, query one month,
-show them the answer, and offer to widen: "that's November — want the quarter?"
+indicator or scorecard a conversation has. A year grouped by indicator is the one
+shape that reliably times out.
 
-Widen in steps and let each one come back before asking for more. A month that
-returns in a moment says a quarter is safe; a month that takes real time says a
-year will not finish. When the user *does* name a long period, run it — but start
-with the most recent month of it, so they have a number in hand before the slow
-query goes out.
+The answer is **not** to creep outwards one request at a time. Put the sizes in
+one document as aliased root fields and send them together:
+
+```graphql
+query ($month: ConversationFilter!, $quarter: ConversationFilter!, $year: ConversationFilter!) {
+  month:   conversationStats(filter: $month,   breakdownBy: [AGENT]) { ...Totals }
+  quarter: conversationStats(filter: $quarter, breakdownBy: [AGENT]) { ...Totals }
+  year:    conversationStats(filter: $year,    breakdownBy: [AGENT]) { ...Totals }
+}
+
+fragment Totals on ConversationStats {
+  select { key { id label } metrics { callCount averageTotalScore } }
+  moreExist
+  groupCount
+}
+```
+
+A fragment keeps the three identical without repeating the selection — and
+repeating a selection three times is how one of them ends up subtly different
+from the others.
+
+One round trip costs the slowest field, not the sum of all three — and **a field
+that times out does not take the others down with it.** GraphQL returns the data
+that succeeded alongside an error for the field that did not, so a year that
+exceeds the ceiling still leaves you the month and the quarter in the same
+response. Report the widest window that came back and say which one did not.
+
+Going one at a time costs the sum of every step *plus* the time to compose each
+next request, which is far larger than any of the queries. It is the slowest way
+to reach the same answer.
+
+Pick the sizes from the question. If the user named a period, ask for it — and
+include one smaller window beside it, so a timeout on the big one still leaves you
+something to show rather than nothing.
 - Time buckets are cut in the **account's** timezone, from the session; you cannot
   pass one. Accounts with no timezone are bucketed in UTC.
 - Ordering may use a metric you did not select — that is how to take the top N by
@@ -427,10 +463,16 @@ errors carry a stable `code` in `extensions` and are part of the contract:
 | `INTERNAL_SERVER_ERROR` | generic by design — report it, do not guess a cause |
 
 **`QUERY_TIMEOUT` is not a fault and not a thing to report.** It means the window
-was too expensive for the breakdown. Halve the window and run it again, and say
-what you did: "a year grouped by indicator was too much to compute — here's the
-last quarter instead." Never retry the same query unchanged; nothing about it will
-have got cheaper.
+was too expensive for the breakdown.
+
+It arrives per field, so a document asking for three window sizes keeps the two
+that succeeded — report those and say which one did not fit: "a year grouped by
+indicator was too much to compute; here's the quarter." You already have the
+answer, so do not send anything further.
+
+Only if nothing came back is there a second request to make, and then halve the
+window rather than retrying unchanged — nothing about the same query will have got
+cheaper.
 
 On an older deployment the same condition arrives as `INTERNAL_SERVER_ERROR` with
 no message. If you get one from a wide aggregate — especially grouped by
