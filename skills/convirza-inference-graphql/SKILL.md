@@ -295,72 +295,29 @@ Multiple root fields inside one document are fine up to ten.
 If a query returns `UNAUTHENTICATED`, refresh once and retry. If it fails again,
 stop and report it.
 
-## Find out what exists before you guess
+## Read the schema. Do not guess, and do not introspect
 
-**Never invent a field, metric, breakdown or disposition name.** These sets are
-closed and written out here, so there is nothing to guess and nothing to look up.
-A guessed name costs a whole round trip: a wrong field is a validation error that
-executes nothing, and a wrong *type* name in `__type` returns `null` rather than
-an error, so the guess fails silently and you learn nothing from it.
+**`schema.graphql`, beside this file, is the complete contract** — every type,
+field, enum value and input shape, with the descriptions that explain the nulls
+and the traps. Read it before composing a query. A name that is not in it does
+not exist.
 
-**The five metrics on `ConversationMetrics`.** There are no others:
+**Do not send introspection queries.** They spend a round trip returning what the
+file already has, and a partial one is worse than none: a wrong *type* name in
+`__type` comes back as `null` rather than an error, and asking a field for
+`type { name }` gives you the type's name rather than its fields — so you learn
+that a score bound is an `IntRange` and still have to guess what an `IntRange`
+contains. Reading the file has neither failure.
 
-```
-callCount   averageDuration   averageIndicatorScore
-averageTotalScore   scorecardPassRate
-```
+**A guessed name costs a whole round trip.** A wrong field is a validation error
+that executes nothing: no data, no partial result, nothing learned but that the
+guess was wrong. Three that have each already cost one — `averageDurationSeconds`
+(it is `averageDuration`), `Breakdown` (it is `ConversationBreakdown`), and
+`min`/`max` for a score band (it is `atLeast` and `lessThan`).
 
-`averageDuration` is in seconds. There is no `averageDurationSeconds`.
-
-**The thirteen breakdowns.** The enum is `ConversationBreakdown` — not
-`Breakdown`:
-
-```
-TIME_HOUR  TIME_DAY  TIME_WEEK  TIME_MONTH  TIME_QUARTER
-ORG_UNIT  AGENT  DISPOSITION  AD_SOURCE  ROUTE  CAMPAIGN
-INDICATOR  SCORECARD
-```
-
-**`orderBy` takes `ConversationMetric`** — the same five metrics, upper snake
-case: `CALL_COUNT`, `AVERAGE_DURATION`, `AVERAGE_INDICATOR_SCORE`,
-`AVERAGE_TOTAL_SCORE`, `SCORECARD_PASS_RATE`. It may name a metric you did not
-select.
-
-**The ten dispositions.** A `String`, not an enum, upper-case, and the spaces are
-real:
-
-```
-ANSWERED  BUSY  FAILED  NO ANSWER  NONE  REFERRAL
-HANGUP  VOICEMAIL  CALLER HANGUP  VOICEAGENT
-```
-
-A value outside that set is an error, not an empty result.
-
-**Two input shapes nobody guesses right.** `min`/`max`, `gte`/`lte` and
-`from`/`to` are all plausible and all wrong for a score range:
-
-```
-input IntRange {
-  greaterThan: Int    exclusive lower bound — never with atLeast
-  atLeast:     Int    inclusive lower bound — never with greaterThan
-  lessThan:    Int    exclusive upper bound — never with atMost
-  atMost:      Int    inclusive upper bound — never with lessThan
-}
-
-input DateTimeRange { from: DateTime!  to: DateTime! }   both required
-```
-
-Each pair is mutually exclusive — give a lower bound one way or the other, never
-both. A band of 70 to 89 inclusive is `{ atLeast: 70, atMost: 89 }`. Bands that
-tile without overlapping or leaving a gap are `{ atLeast: 0, lessThan: 34 }`,
-`{ atLeast: 34, lessThan: 67 }`, `{ atLeast: 67 }`.
-
-**Introspecting a field gives you its type's _name_, not its shape.** Asking
-`__type(name: "IndicatorFilter") { inputFields { type { name } } }` answers
-`IntRange` and leaves you no better off than before. To learn what an input
-contains you must ask for that type by name:
-`__type(name: "IntRange") { inputFields { name } }`. Or read the block above and
-send neither query.
+**If the API rejects a name that `schema.graphql` contains, the file is stale** —
+the API has moved and this copy has not. Say so plainly instead of guessing
+around it. It is regenerated with `scripts/update-schema.sh`.
 
 **Indicator paths are data, not schema.** Introspection cannot reveal them, and a
 path the database does not know is an *error* rather than an empty result — so a
@@ -383,10 +340,11 @@ matched, not that something is broken. Indicators defined for a single account a
 absent from it and cannot be filtered on, though their scores still appear on
 individual conversations.
 
-**Introspection is on** for any authenticated caller, so the schema is
-discoverable and every field carries a description explaining its nulls and
-traps — read them rather than assuming. GraphiQL being disabled is a separate
-thing and does not block introspection.
+**Introspection is on** for any authenticated caller, so it stays available as a
+fallback when `schema.graphql` has gone stale — but it is the fallback, not the
+first move. A full introspection returns the same contract as that file in about
+twenty times the tokens, and a partial one is how the guesses above happened.
+GraphiQL being disabled is a separate thing and does not block it.
 
 ## The traps that produce confidently wrong answers
 

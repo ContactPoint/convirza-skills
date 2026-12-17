@@ -1,0 +1,699 @@
+# The Convirza conversation intelligence schema.
+#
+# This is the complete contract: every type, field, enum value and input
+# shape the API accepts. A name that is not here does not exist, and nothing
+# here needs introspecting. Read the descriptions — they carry the traps.
+#
+# Generated from ContactPoint/graphql-api typeDefs.ts at 28bdb89.
+# Regenerate with: scripts/update-schema.sh
+
+scalar DateTime
+
+"""A call and everything said in it."""
+type Conversation {
+  id: ID!
+
+  """When the call started, in UTC."""
+  callDate: DateTime!
+  durationSeconds: Int!
+
+  """
+  How the call ended, as Convirza recorded it. One of:
+  
+  ANSWERED, BUSY, FAILED, NO ANSWER, NONE, REFERRAL, HANGUP, VOICEMAIL,
+  CALLER HANGUP, VOICEAGENT
+  
+  Null when the call has no recorded outcome.
+  
+  A String rather than an enum because two of the values contain a space
+  and so cannot be spelled as GraphQL enum members. Compare it against
+  these values exactly — they are upper-case, and the spaces are real.
+  """
+  disposition: String
+
+  """
+  A name for the caller.
+  
+  Derived from the conversation itself, so it is what the call suggested
+  the caller was called — not a verified identity, and not the name the
+  caller's phone number is registered to. Convirza's other APIs surface
+  the same value as the AI caller identity. Null when none was found.
+  """
+  callerName: String
+  summary: String
+  transcript: Transcript
+  agent: Agent
+  orgUnit: OrgUnit
+  scoring: Scoring
+  routing: Routing
+}
+
+"""
+What was said on the call.
+
+The language is **not** exposed in v1. Transcripts are not all English, so
+do not assume it — the absence of a language field is a known gap, not a
+guarantee.
+"""
+type Transcript {
+  """
+  The whole transcript as one string.
+  
+  Null when the call has no transcript. Not assembled from `segments`:
+  the two are stored separately, so they can in principle disagree.
+  """
+  text: String
+
+  """
+  The transcript broken into timestamped segments.
+  
+  **Null and empty mean different things.** Null is "no segment data for
+  this call" — the column is empty, or what it held could not be parsed.
+  An empty list is "parsed successfully, and there were no segments".
+  A caller that treats null as empty will read a storage failure as a
+  silent call.
+  
+  A malformed blob yields null rather than failing the request: one bad
+  row should not reject a page of fifty conversations.
+  """
+  segments: [TranscriptSegment!]
+}
+
+"""
+Who said a segment.
+
+Null when it could not be determined. Note that this is **not** the same as
+"the agent" — an unrecognised speaker is reported as unknown rather than
+attributed to either party, so a null here means exactly what it says.
+"""
+enum SpeakerRole {
+  AGENT
+  CALLER
+}
+
+type TranscriptSegment {
+  """
+  Offset into the recording at which this segment starts, in whole seconds.
+  
+  There is no end offset: the stored data carries one time per segment and
+  nothing else, so a segment's duration is not knowable. Infer it from the
+  next segment's start if you must, but the gap includes silence.
+  
+  Null when the stored value is missing or unparseable.
+  """
+  atSeconds: Int
+
+  """Null when the stored value is not one this API recognises."""
+  speaker: SpeakerRole
+  text: String!
+}
+
+"""Indicator scores and scorecard results for one conversation."""
+type Scoring {
+  """
+  Scores for indicators that carry a namespace path.
+  
+  An indicator with no namespace is omitted entirely rather than returned
+  without an identifier, so this list can be shorter than the indicator
+  count shown in the Convirza UI for the same conversation. Custom
+  per-org indicators are the usual reason.
+  """
+  indicators: [IndicatorScore!]!
+  scorecards: [ScorecardResult!]!
+}
+
+type IndicatorScore {
+  indicator: Indicator!
+
+  """0-99."""
+  score: Int!
+}
+
+"""
+An indicator, identified by its namespace path.
+
+Deliberately not keyed on the internal numeric indicator id: that id is an
+autoincrement with no stability guarantee, and publishing one in an external
+API makes it permanent. The namespace path is the stable name.
+"""
+type Indicator {
+  """Stable path, e.g. `root.agent_politeness`."""
+  namespace: ID!
+
+  """Display name, e.g. `Agent Politeness`. Not stable; do not key on it."""
+  name: String!
+}
+
+"""
+One scorecard applied to one conversation.
+
+A conversation can carry more than one, when more than one scorecard was
+run against it. Rescoring does not add a result — it replaces the score on
+the existing one — so these are distinct scorecards, not a history.
+"""
+type ScorecardResult {
+  id: ID!
+  name: String!
+
+  """
+  Whether the conversation met the scorecard's outcome.
+  
+  Null when the scorecard has not been scored yet, or does not define an
+  outcome. Not a synonym for a low score.
+  """
+  passed: Boolean
+
+  """
+  The scorecard's overall score, 0-100.
+  
+  Null when the conversation has not been scored, or when scoring did not
+  produce a number. A scorecard that is present with a null score has not
+  been evaluated; it has not scored zero.
+  """
+  totalScore: Int
+}
+
+"""
+How this call was routed: the number on each end, the ad source the dialled
+number carried at the time, and the route and campaign it was attributed to.
+
+Flat on purpose. This is a record of one call's routing, not a handle on the
+route as it stands now — which is also why a retag or a campaign change
+later does not rewrite what is here.
+"""
+type Routing {
+  """
+  The provisioned route the call arrived on.
+  
+  Nullable: a call can arrive without a provisioned route, and the numbers
+  on either end of it are still known. Making this non-null would fail the
+  whole conversation rather than the one field, which is the wrong trade
+  for a label.
+  """
+  routeId: ID
+
+  """The route's name, as configured in Convirza."""
+  routeName: String
+
+  """The tracking number the caller dialled, as digits."""
+  trackingNumber: String
+
+  """
+  The number the caller called from, as digits.
+  
+  Personal data, and of a different kind to the rest of this schema: it
+  identifies a member of the public rather than a Convirza user. About
+  0.02% of calls arrive blocked or anonymous, so this is nullable and must
+  not be assumed to be ten digits.
+  """
+  callerNumber: String
+
+  """
+  The ad source tagged on the dialled number when this call arrived, as a
+  hierarchical label — e.g. `Digital > Paid Search`.
+  
+  Recorded per call, so it is what the number carried **at the time**:
+  retagging a number later does not rewrite calls already taken.
+  
+  Free text configured by the customer, not a fixed set, so do not switch
+  on its values.
+  """
+  adSource: String
+
+  """
+  The campaign this call was attributed to.
+  
+  **A route can belong to more than one campaign**, so this is the most
+  recent one — the same campaign Convirza's own reports show against a
+  call. A route's full campaign history is not exposed here.
+  
+  Null when the route is attached to no campaign at all.
+  """
+  campaignId: ID
+
+  """The campaign's name. Null whenever `campaignId` is null."""
+  campaignName: String
+}
+
+"""
+A label, not a collection. Not navigable: there is nothing to traverse into.
+"""
+type Agent {
+  id: ID!
+  name: String!
+}
+
+"""A label, not a collection."""
+type OrgUnit {
+  id: ID!
+  name: String!
+}
+
+"""
+A half-open interval: `from` inclusive, `to` exclusive.
+
+Both bounds **must carry an explicit UTC offset** — `2026-12-01T00:00:00-05:00`
+or `...Z`. A bare `2026-12-01T00:00:00` is rejected.
+
+That is not pedantry. JavaScript reads an offset-less date-time as *local* time,
+so the same filter would mean different instants depending on the timezone of
+the pod that happened to serve it — a silent several-hour shift in every
+date-bounded query, varying by deployment. Requiring the offset removes the
+question rather than answering it: there is no session timezone applied to these
+bounds, because there is nothing left to resolve. (The session timezone governs
+aggregate bucket boundaries in Phase 2, which is a different question.)
+
+`to` is exclusive so that consecutive ranges tile without overlapping and
+without a one-second gap — `[Dec 1, Jan 1)` then `[Jan 1, Feb 1)` counts
+every call exactly once.
+"""
+input DateTimeRange {
+  from: DateTime!
+  to: DateTime!
+}
+
+"""
+A numeric range. Every bound names its own comparison, so nothing has to be
+converted and no sentence here has to be believed.
+
+This used to be `{ min, max }`, inclusive at both ends. Those names are
+silent about which side of the bound they sit on, so the meaning lived in
+prose — and prose gets restated. The rule was written in three places and two
+of them said `{ min: 60 }` meant "longer than a minute", which is false on an
+inclusive bound: a call of exactly sixty seconds is not longer than a minute.
+Naming the comparison removes both the conversion and the chance to describe
+it wrongly.
+
+| They asked for | Send |
+|---|---|
+| longer than a minute | `{ greaterThan: 60 }` |
+| a minute or longer | `{ atLeast: 60 }` |
+| under thirty seconds | `{ lessThan: 30 }` |
+| thirty seconds or less | `{ atMost: 30 }` |
+
+At most one lower bound and at most one upper bound. Sending both
+`greaterThan` and `atLeast`, or both `lessThan` and `atMost`, is an error
+rather than a silently chosen winner.
+
+**`{}` — every bound omitted — matches any value, which on an indicator filter
+means "this conversation was scored for this indicator at all, whatever the
+value".** That is a deliberate and useful meaning, documented here because it
+is otherwise the kind of thing a caller arrives at by accident and a reader
+cannot tell apart from an oversight.
+
+A lower bound that no value can satisfy together with the upper bound is an
+error, not an empty result.
+"""
+input IntRange {
+  """Exclusive lower bound. Mutually exclusive with `atLeast`."""
+  greaterThan: Int
+
+  """Inclusive lower bound. Mutually exclusive with `greaterThan`."""
+  atLeast: Int
+
+  """Exclusive upper bound. Mutually exclusive with `atMost`."""
+  lessThan: Int
+
+  """Inclusive upper bound. Mutually exclusive with `lessThan`."""
+  atMost: Int
+}
+
+input IndicatorFilter {
+  """
+  The indicator's namespace path, e.g. `root.missed_opportunity`.
+  
+  An indicator with no namespace cannot be filtered on, for the same reason
+  it cannot be returned: there is no stable name to send. A path this
+  database does not know is an error rather than an empty result, so a typo
+  does not look like a conversation that scored nothing.
+  """
+  namespace: ID!
+  score: IntRange!
+}
+
+"""
+Note what is absent: no org filter. The caller does not write one and cannot —
+the service applies the caller's own org-unit scope to every query, and no
+input here can express or override it.
+"""
+input ConversationFilter {
+  """
+  Required, and at most 366 days wide.
+  
+  Every search is bounded in time. Without a bound the only way to answer
+  is to walk the whole call history newest-first and discard what belongs
+  to other accounts, which makes the smallest accounts the slowest to
+  serve — the opposite of what anyone expects.
+  
+  `from` is inclusive and `to` is exclusive, so consecutive ranges tile
+  without double-counting a conversation on the boundary. To page through
+  a longer period, walk it a window at a time; `after` paginates within
+  one window and the window is yours to move.
+  """
+  callDate: DateTimeRange!
+
+  """
+  Matched exactly, and case-sensitively, against the stored value. See
+  Conversation.disposition for the values.
+  
+  A value outside that set is an error, not an empty page. The set is
+  closed, so a value that is not in it cannot be a disposition this
+  account has never produced — it can only be a mistake, and returning
+  zero conversations for it would look identical to a quiet month.
+  """
+  disposition: String
+
+  """
+  Call length in whole seconds. See IntRange for the bounds.
+  
+  A conversation whose duration was never recorded is excluded by any
+  bound, because an unknown length is not a short one. `{}` therefore
+  means "has a recorded duration", whatever it is.
+  """
+  durationSeconds: IntRange
+
+  """Several indicators are ANDed: a conversation must satisfy every one."""
+  indicators: [IndicatorFilter!]
+
+  """The agent the call was attributed to. See Conversation.agent.id."""
+  agentId: ID
+
+  """The route the call arrived on. See Routing.routeId."""
+  routeId: ID
+
+  """
+  Any campaign the call's route belongs to.
+  
+  Deliberately **any**, not only the one `Routing.campaignId` reports. A
+  route can belong to several campaigns and that field shows the newest,
+  so filtering on the published value alone would silently exclude a call
+  whose route has since been attached to a newer campaign.
+  """
+  campaignId: ID
+
+  """
+  An active scorecard the conversation was assessed by.
+  
+  Restricted to active scorecards, matching `Scoring.scorecards` — so a
+  conversation this filter returns always lists the scorecard you filtered
+  on.
+  """
+  scorecardId: ID
+
+  """The ad source the dialled number carried. Matched exactly."""
+  adSource: String
+
+  """
+  The dialled tracking number, matched exactly as stored.
+  
+  No normalisation: `+18015551234` and `18015551234` are different
+  values here, because they are different values in the record. Use what
+  `Routing.trackingNumber` returned.
+  """
+  trackingNumber: String
+
+  """
+  The calling number, matched exactly as stored.
+  
+  As with `trackingNumber`, there is no normalisation — pass back what
+  `Routing.callerNumber` gave you. This is an exact match and not a
+  search: there is no prefix, area-code or partial-number form.
+  """
+  callerNumber: String
+}
+
+type ConversationConnection {
+  nodes: [Conversation!]!
+  pageInfo: PageInfo!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+
+  """
+  Opaque. Carries the sort key and nothing else — never a filter, a scope, an
+  identity or a page size. Treated as untrusted caller input on the way back in.
+  """
+  endCursor: String
+}
+
+"""
+A thing to group conversations by.
+
+Deliberately an enum and not a string. A breakdown becomes SQL — a GROUP BY
+expression — so the set has to be closed; an open one would be the only
+place in this API where caller text reaches a query as anything but a bound
+parameter.
+"""
+enum ConversationBreakdown {
+  """Calendar hour, cut in the account's own timezone."""
+  TIME_HOUR
+
+  """Calendar day, cut in the account's own timezone."""
+  TIME_DAY
+
+  """Calendar week starting Monday, cut in the account's own timezone."""
+  TIME_WEEK
+
+  """Calendar month, cut in the account's own timezone."""
+  TIME_MONTH
+
+  """Calendar quarter, cut in the account's own timezone."""
+  TIME_QUARTER
+  ORG_UNIT
+  AGENT
+
+  """How the call ended. See Conversation.disposition."""
+  DISPOSITION
+
+  """The ad source the dialled number carried at the time of the call."""
+  AD_SOURCE
+
+  """The route the call arrived on."""
+  ROUTE
+
+  """The newest campaign attributed to the route the call arrived on."""
+  CAMPAIGN
+
+  """
+  One indicator.
+  
+  Grouping by this changes what a row means: a conversation scored on
+  thirty indicators contributes to thirty groups. `callCount` stays a
+  count of conversations rather than of scores, so the same conversation
+  is counted once in each group it belongs to.
+  """
+  INDICATOR
+
+  """
+  One scorecard.
+  
+  As with INDICATOR, a conversation assessed by two scorecards appears in
+  two groups.
+  """
+  SCORECARD
+}
+
+"""
+A number to compute per group.
+
+Every metric is nullable, because a group can exist with nothing to
+measure — conversations with no scorecard have no pass rate, and a null
+there is "not applicable", not zero.
+"""
+enum ConversationMetric {
+  """How many distinct conversations are in the group."""
+  CALL_COUNT
+
+  """
+  Mean call length in seconds. Conversations with no recorded duration are excluded.
+  """
+  AVERAGE_DURATION
+
+  """
+  Mean indicator score, 0-99.
+  
+  Across every scored indicator unless INDICATOR is one of the
+  breakdowns, in which case it is the mean for that indicator.
+  """
+  AVERAGE_INDICATOR_SCORE
+
+  """
+  Mean scorecard total, 0-100. Unscored scorecards are excluded, not counted as zero.
+  """
+  AVERAGE_TOTAL_SCORE
+
+  """
+  Proportion of assessed scorecards that passed, 0.0 to 1.0.
+  
+  The denominator is scorecards with a recorded outcome, so a scorecard
+  that has not been assessed lowers neither the numerator nor the
+  denominator.
+  """
+  SCORECARD_PASS_RATE
+}
+
+enum SortDirection {
+  ASC
+  DESC
+}
+
+"""
+How to order the groups.
+
+Ordering is by a metric, applied after aggregation, and it decides which
+groups survive the cap — so it is what makes "the ten highest-scoring
+campaigns" a different question from "the first ten campaigns we happened
+to scan".
+"""
+input StatsOrderBy {
+  metric: ConversationMetric!
+  direction: SortDirection! = DESC
+}
+
+"""
+One value of one breakdown, within a group's key.
+
+`id` is the thing grouped on and `label` is how to print it. They are
+separate because aggregation happens on ids — a 4-byte integer, or a time
+bucket — and labels are attached afterwards. A label can be null where the
+id has no name, and for a time bucket the id is the bucket's start as an
+ISO-8601 instant.
+"""
+type BreakdownValue {
+  breakdown: ConversationBreakdown!
+  id: ID
+  label: String
+}
+
+"""
+Metrics for one group. Every field is null unless it was asked for.
+
+A metric that was requested but has nothing to compute over is also null,
+and the two cases are deliberately not distinguished: in both, there is no
+number, and inventing a zero would be worse than saying so.
+"""
+type ConversationMetrics {
+  callCount: Int
+  averageDuration: Float
+  averageIndicatorScore: Float
+  averageTotalScore: Float
+  scorecardPassRate: Float
+}
+
+type StatGroup {
+  """One entry per requested breakdown, in the order they were requested."""
+  key: [BreakdownValue!]!
+  metrics: ConversationMetrics!
+}
+
+type ConversationStats {
+  select: [StatGroup!]!
+
+  """
+  True when the cap cut the result short.
+  
+  Not a cursor. Aggregates are not paginated: the work happens before
+  there is anything to page, so a second page would repeat all of it.
+  Narrow the filter or group by less instead.
+  """
+  moreExist: Boolean!
+
+  """How many groups came back. Equal to the cap when moreExist is true."""
+  groupCount: Int!
+}
+
+type Query {
+  """
+  Conversations the caller's org units contain, newest first.
+  Ordered by callDate DESC, id DESC; pagination is keyset, not offset.
+  """
+  conversations(
+    """Required. `callDate` bounds the search; see ConversationFilter."""
+    filter: ConversationFilter!
+
+    """Defaults to 50 when absent. Maximum 100."""
+    first: Int
+    after: String
+  ): ConversationConnection!
+
+  """
+  The indicators this caller can filter on, so the paths are discoverable.
+  
+  Without this field `IndicatorFilter.namespace` is unusable: a path is
+  *data*, so introspection cannot reveal it, and an unknown path is an error
+  rather than an empty result, so it cannot be found by trial either. A caller
+  would need a document we have not written.
+  
+  This is the set Convirza scores every account on, and it is exactly the set
+  `IndicatorFilter.namespace` accepts — a path that is not listed here is an
+  error when filtered on, so the two cannot drift apart.
+  
+  **It is not a list of the indicators you have data for.** An indicator
+  appears here whether or not any of your conversations has been scored on
+  it, so an empty result for a listed indicator means nothing matched, not
+  that something is wrong.
+  
+  Indicators defined for a single account are not listed and cannot be
+  filtered on. Their scores still appear on individual conversations in
+  `Scoring.indicators`, so an account may see a scored indicator here that
+  it cannot filter by. Indicators with no namespace path are absent for the
+  reason they are absent from `Scoring.indicators`: there is no stable name
+  to give.
+  
+  Unpaginated, because it is small reference data. If it ever stops being
+  small this fails rather than truncating — a filter vocabulary that has been
+  silently shortened is worse than an error, because every query written
+  against it would look like it worked.
+  """
+  indicators: [Indicator!]!
+
+  """
+  Conversations as statistics rather than as rows.
+  
+  Name what to break the set down by and what to compute, and this
+  answers the combination — including combinations nobody anticipated.
+  "The highest-performing campaign last quarter" is `breakdownBy: [CAMPAIGN]`
+  reading `metrics { averageTotalScore }`, ordered descending. So is every
+  other pairing of a breakdown with a metric.
+  
+  **What to aggregate is taken from what you select**, not from a second
+  argument. Reading `metrics { callCount }` is what computes the count;
+  there is no list to keep in step with it. Select at least one metric, or
+  the query is rejected — there would be nothing to compute.
+  
+  **The filter is the same one `conversations` takes**, so a number here
+  and the rows behind it always agree. Narrow to the rows, then ask for
+  the statistic, and the two describe the same set of conversations.
+  
+  **Time buckets are cut in your account's timezone**, taken from your
+  session. You cannot send one: it is the only value in this API that
+  would reach the database as text rather than as a parameter or an enum
+  member, and removing the argument removes that category entirely.
+  Accounts with no timezone set are bucketed in UTC.
+  
+  **Not paginated, and that is not an omission.** An aggregate does all
+  its work before there is anything to page, so a second page would
+  repeat the scan. At most 10,000 groups come back, chosen by `orderBy`,
+  with `moreExist` saying whether the cap bit.
+  
+  `breakdownBy` may be empty, which gives one group covering everything
+  the filter matched — the way to ask "how many conversations over a
+  minute last month" and get a single number.
+  """
+  conversationStats(
+    filter: ConversationFilter!
+
+    """At most 4. An empty list gives one group for the whole filtered set."""
+    breakdownBy: [ConversationBreakdown!]! = []
+
+    """
+    Defaults to CALL_COUNT descending.
+    
+    The metric ordered by need not be one you asked for — ordering by a
+    metric you do not read is how you take the top N by one thing and
+    report another.
+    """
+    orderBy: StatsOrderBy
+  ): ConversationStats!
+}
