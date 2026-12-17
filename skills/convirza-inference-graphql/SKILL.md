@@ -336,6 +336,32 @@ HANGUP  VOICEMAIL  CALLER HANGUP  VOICEAGENT
 
 A value outside that set is an error, not an empty result.
 
+**Two input shapes nobody guesses right.** `min`/`max`, `gte`/`lte` and
+`from`/`to` are all plausible and all wrong for a score range:
+
+```
+input IntRange {
+  greaterThan: Int    exclusive lower bound — never with atLeast
+  atLeast:     Int    inclusive lower bound — never with greaterThan
+  lessThan:    Int    exclusive upper bound — never with atMost
+  atMost:      Int    inclusive upper bound — never with lessThan
+}
+
+input DateTimeRange { from: DateTime!  to: DateTime! }   both required
+```
+
+Each pair is mutually exclusive — give a lower bound one way or the other, never
+both. A band of 70 to 89 inclusive is `{ atLeast: 70, atMost: 89 }`. Bands that
+tile without overlapping or leaving a gap are `{ atLeast: 0, lessThan: 34 }`,
+`{ atLeast: 34, lessThan: 67 }`, `{ atLeast: 67 }`.
+
+**Introspecting a field gives you its type's _name_, not its shape.** Asking
+`__type(name: "IndicatorFilter") { inputFields { type { name } } }` answers
+`IntRange` and leaves you no better off than before. To learn what an input
+contains you must ask for that type by name:
+`__type(name: "IntRange") { inputFields { name } }`. Or read the block above and
+send neither query.
+
 **Indicator paths are data, not schema.** Introspection cannot reveal them, and a
 path the database does not know is an *error* rather than an empty result — so a
 typo cannot be found by trial either. Read the list first whenever filtering or
@@ -465,10 +491,30 @@ query ($lowAll: ConversationFilter!, $lowWon: ConversationFilter!,
 }
 ```
 
-Each `…All` filters the first indicator to one score band. Each `…Won` adds the
-second indicator above its threshold to that same band. The rate per band is
-`Won / All`, and how those rates move is the relationship. Six root fields, one
-round trip, inside the limit of ten.
+The banding lives in the variables, and this is the part that goes wrong — the
+bounds are `atLeast` and `lessThan`, never `min`/`max` or `gte`/`lte`:
+
+```json
+{
+  "lowAll": { "callDate": { "from": "…", "to": "…" },
+              "indicators": [ { "namespace": "root.politeness",
+                                "score": { "atLeast": 0, "lessThan": 34 } } ] },
+  "lowWon": { "callDate": { "from": "…", "to": "…" },
+              "indicators": [ { "namespace": "root.politeness",
+                                "score": { "atLeast": 0, "lessThan": 34 } },
+                              { "namespace": "root.conversion",
+                                "score": { "atLeast": 50 } } ] }
+}
+```
+
+Each `…All` filters the first indicator to one score band. Each `…Won` repeats
+that band and adds the second indicator above its threshold — the list is ANDed,
+so the call must satisfy both. The rate per band is `Won / All`, and how those
+rates move is the relationship. Six root fields, one round trip, inside the limit
+of ten.
+
+Use the real namespaces from `indicators { namespace name }`; the two above are
+placeholders.
 
 Report it as rates per band — "calls scoring high on politeness convert at 34%,
 low at 11%" — which is the sentence the question was asking for anyway.
