@@ -246,7 +246,43 @@ Build the payload with `jq` rather than interpolating into a shell string —
 GraphQL documents are full of quotes, braces and newlines, and hand-escaping them
 is where these calls usually go wrong.
 
-One query per request: batching is rejected, and so is more than one root field.
+## Ask for everything you need in one request
+
+**One document may carry up to ten root fields, and aliases let them be the same
+field ten times.** Use that. The slowest thing about this skill is not the server
+— it is asking seven questions one after another, where each round trip costs a
+second of network and several seconds of your own composing time. The server
+answers most queries in under half a second; a seven-request answer still takes
+twenty seconds, and almost all of it is the gaps.
+
+So before you send anything, work out everything the answer needs and ask for it
+together:
+
+```graphql
+query ($nov: ConversationFilter!, $dec: ConversationFilter!) {
+  vocabulary: indicators { namespace name }
+  november: conversationStats(filter: $nov, breakdownBy: [AGENT]) {
+    select { key { id label } metrics { callCount averageTotalScore } }
+  }
+  december: conversationStats(filter: $dec, breakdownBy: [AGENT]) {
+    select { key { id label } metrics { callCount averageTotalScore } }
+  }
+}
+```
+
+That is one request where the obvious approach is three.
+
+**What still has to be serial**, and why:
+
+- **A lookup whose answer you need in order to write the next query.** You cannot
+  filter on an indicator path in the same document that discovers it. Fetch the
+  vocabulary alongside something else useful rather than on its own.
+- **Widening a window after a narrow one came back.** Batching a risky year-wide
+  aggregate with a safe month does not help: the slow field holds the whole
+  request open, so you wait for the worst one either way.
+
+What is rejected is HTTP-level batching — an array of operations in one body.
+Multiple root fields inside one document are fine up to ten.
 
 If a query returns `UNAUTHENTICATED`, refresh once and retry. If it fails again,
 stop and report it.
@@ -261,6 +297,12 @@ grouping by an indicator:
 ```graphql
 { indicators { namespace name } }
 ```
+
+**Read it once per conversation and keep it.** It is the same list every time, so
+a second fetch buys nothing and costs a round trip. Better still, ride it along
+with the first real query as an extra root field rather than sending it alone —
+see *Ask for everything you need in one request*. Send it by itself only when
+nothing else is ready to go.
 
 That is exactly the set `IndicatorFilter.namespace` accepts. It is **not** a list
 of indicators you have data for: a listed indicator with no matches means nothing
@@ -379,7 +421,8 @@ errors carry a stable `code` in `extensions` and are part of the contract:
 | `BAD_PAGE_SIZE` | `first` is over 100 |
 | `BAD_CURSOR` | the cursor does not belong to this query — restart the walk |
 | `QUERY_TOO_DEEP`, `DOCUMENT_TOO_LARGE` | simplify the document |
-| `TOO_MANY_ROOT_FIELDS`, `BATCHING_NOT_SUPPORTED` | one root field, one query |
+| `TOO_MANY_ROOT_FIELDS` | over ten root fields in one document — split it |
+| `BATCHING_NOT_SUPPORTED` | an array of operations in the body; send one document |
 | `QUERY_TIMEOUT` | too much work — narrow the window or group by fewer things |
 | `INTERNAL_SERVER_ERROR` | generic by design — report it, do not guess a cause |
 
