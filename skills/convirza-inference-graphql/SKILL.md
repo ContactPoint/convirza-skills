@@ -297,6 +297,45 @@ stop and report it.
 
 ## Find out what exists before you guess
 
+**Never invent a field, metric, breakdown or disposition name.** These sets are
+closed and written out here, so there is nothing to guess and nothing to look up.
+A guessed name costs a whole round trip: a wrong field is a validation error that
+executes nothing, and a wrong *type* name in `__type` returns `null` rather than
+an error, so the guess fails silently and you learn nothing from it.
+
+**The five metrics on `ConversationMetrics`.** There are no others:
+
+```
+callCount   averageDuration   averageIndicatorScore
+averageTotalScore   scorecardPassRate
+```
+
+`averageDuration` is in seconds. There is no `averageDurationSeconds`.
+
+**The thirteen breakdowns.** The enum is `ConversationBreakdown` — not
+`Breakdown`:
+
+```
+TIME_HOUR  TIME_DAY  TIME_WEEK  TIME_MONTH  TIME_QUARTER
+ORG_UNIT  AGENT  DISPOSITION  AD_SOURCE  ROUTE  CAMPAIGN
+INDICATOR  SCORECARD
+```
+
+**`orderBy` takes `ConversationMetric`** — the same five metrics, upper snake
+case: `CALL_COUNT`, `AVERAGE_DURATION`, `AVERAGE_INDICATOR_SCORE`,
+`AVERAGE_TOTAL_SCORE`, `SCORECARD_PASS_RATE`. It may name a metric you did not
+select.
+
+**The ten dispositions.** A `String`, not an enum, upper-case, and the spaces are
+real:
+
+```
+ANSWERED  BUSY  FAILED  NO ANSWER  NONE  REFERRAL
+HANGUP  VOICEMAIL  CALLER HANGUP  VOICEAGENT
+```
+
+A value outside that set is an error, not an empty result.
+
 **Indicator paths are data, not schema.** Introspection cannot reveal them, and a
 path the database does not know is an *error* rather than an empty result — so a
 typo cannot be found by trial either. Read the list first whenever filtering or
@@ -506,6 +545,13 @@ include one smaller window beside it, so a timeout on the big one still leaves y
 something to show rather than nothing.
 - Time buckets are cut in the **account's** timezone, from the session; you cannot
   pass one. Accounts with no timezone are bucketed in UTC.
+- **`callDate` is absolute time, but buckets are account-local** — so build the
+  window on the account's offset, not UTC, or its edges will not line up with the
+  account's days. The giveaway is an extra bucket at one end holding a handful of
+  calls: that is a neighbouring local day leaking in. The `TIME_DAY` key states
+  the offset — a key of `2026-12-09T05:00:00Z` labelled `2026-12-09 00:00` means
+  the account's midnight is UTC-5. Read it off the first result rather than
+  assuming UTC and re-running the whole question.
 - Ordering may use a metric you did not select — that is how to take the top N by
   one thing and report another.
 
