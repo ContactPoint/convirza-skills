@@ -368,6 +368,72 @@ failure.
 **You cannot filter by org unit, and must not try.** The service applies the
 caller's own scope to every query and no input can widen it.
 
+## Two roots, two jobs
+
+Before writing anything, decide which root answers the question. Getting this
+wrong is the most expensive mistake available here.
+
+**`conversationStats` answers every question about how many, how much, how often,
+the average, the rate, the ranking, the trend or the comparison.** The database
+does the arithmetic and returns one row per group. One request.
+
+**`conversations` returns individual call records** — a transcript to read, a
+specific call someone asked about, a short list of examples a person will actually
+look at. Nothing else.
+
+### Never compute from rows
+
+Do not fetch conversations and add them up yourself. Not to count them, not to
+average a score, not to rank agents, not to compare two periods.
+
+Three reasons, and the third is the one that matters:
+
+1. **It is slow.** Rows page 100 at a time, so a question covering two thousand
+   calls becomes twenty-one round trips. The composing time between requests
+   dwarfs the queries themselves.
+2. **It is heavy.** `Scoring.indicators` takes no arguments, so every call you
+   fetch brings back *all* of its indicator scores — roughly thirty-eight rows per
+   call, near four thousand per page. There is no way to narrow it.
+3. **It is wrong.** That fan-out means one conversation arrives as thirty-eight
+   rows. Count rows and you get thirty-eight times the call count. Average them
+   and you have weighted every call by how many indicators it happens to carry.
+   The number you compute this way is not a slower version of the right answer,
+   it is a different answer, and `conversationStats` has the right one.
+
+If a `conversationStats` query has already answered the question, you are
+finished. Do not fetch rows to check its work.
+
+### A relationship between two indicators is a filter question
+
+"How does politeness relate to conversion" looks like it needs both scores for
+every call so you can correlate them. It does not — and correlating paged rows
+runs straight into the fan-out above.
+
+`ConversationFilter.indicators` is **ANDed**: several entries mean a conversation
+must satisfy every one. So band one indicator and count the other inside each
+band, all in one document.
+
+```graphql
+query ($lowAll: ConversationFilter!, $lowWon: ConversationFilter!,
+       $midAll: ConversationFilter!, $midWon: ConversationFilter!,
+       $hiAll:  ConversationFilter!, $hiWon:  ConversationFilter!) {
+  lowAll: conversationStats(filter: $lowAll) { select { metrics { callCount } } }
+  lowWon: conversationStats(filter: $lowWon) { select { metrics { callCount } } }
+  midAll: conversationStats(filter: $midAll) { select { metrics { callCount } } }
+  midWon: conversationStats(filter: $midWon) { select { metrics { callCount } } }
+  hiAll:  conversationStats(filter: $hiAll)  { select { metrics { callCount } } }
+  hiWon:  conversationStats(filter: $hiWon)  { select { metrics { callCount } } }
+}
+```
+
+Each `…All` filters the first indicator to one score band. Each `…Won` adds the
+second indicator above its threshold to that same band. The rate per band is
+`Won / All`, and how those rates move is the relationship. Six root fields, one
+round trip, inside the limit of ten.
+
+Report it as rates per band — "calls scoring high on politeness convert at 34%,
+low at 11%" — which is the sentence the question was asking for anyway.
+
 ## Aggregates
 
 `conversationStats` takes the same filter as `conversations`, so a statistic and
@@ -485,11 +551,19 @@ than retrying — it is an administrator's setting, not something to work around
 
 ## Paging rows
 
+Fetch one page. Stop as soon as you have enough rows to answer what was asked.
+
 `first` defaults to 50 and caps at 100. Paging is keyset: pass the previous
 `endCursor` as `after` while `hasNextPage` is true. The cursor carries the sort key
 only — never a filter or a scope — so it is valid only for the same query. To cover
 a period longer than one window, move the `callDate` window yourself; `after` pages
 within a window.
+
+**`hasNextPage: true` is not an instruction to fetch the next page.** It says more
+calls exist, which is nearly always true and nearly never relevant. Walking to
+`hasNextPage: false` is an export, not an answer: do it only when someone has asked
+for every record. If you reach a third page, stop — the question was almost
+certainly an aggregate one, and belongs to `conversationStats`.
 
 ## Say it in plain English
 
