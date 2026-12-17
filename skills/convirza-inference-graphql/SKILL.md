@@ -347,6 +347,19 @@ query ($filter: ConversationFilter!) {
 - Grouping by `INDICATOR` or `SCORECARD` changes what a row means — a conversation
   scored on thirty indicators lands in thirty groups. `callCount` still counts
   conversations, once per group.
+
+**Start at one month and widen from there.** This is the rule that keeps wide
+queries answerable. An aggregate scans the whole window rather than stopping at a
+page, and grouping by `INDICATOR` or `SCORECARD` multiplies that scan by every
+indicator or scorecard a conversation has — a year grouped by indicator is the one
+shape that reliably times out. So unless the user named a period, query one month,
+show them the answer, and offer to widen: "that's November — want the quarter?"
+
+Widen in steps and let each one come back before asking for more. A month that
+returns in a moment says a quarter is safe; a month that takes real time says a
+year will not finish. When the user *does* name a long period, run it — but start
+with the most recent month of it, so they have a number in hand before the slow
+query goes out.
 - Time buckets are cut in the **account's** timezone, from the session; you cannot
   pass one. Accounts with no timezone are bucketed in UTC.
 - Ordering may use a metric you did not select — that is how to take the top N by
@@ -367,7 +380,19 @@ errors carry a stable `code` in `extensions` and are part of the contract:
 | `BAD_CURSOR` | the cursor does not belong to this query — restart the walk |
 | `QUERY_TOO_DEEP`, `DOCUMENT_TOO_LARGE` | simplify the document |
 | `TOO_MANY_ROOT_FIELDS`, `BATCHING_NOT_SUPPORTED` | one root field, one query |
+| `QUERY_TIMEOUT` | too much work — narrow the window or group by fewer things |
 | `INTERNAL_SERVER_ERROR` | generic by design — report it, do not guess a cause |
+
+**`QUERY_TIMEOUT` is not a fault and not a thing to report.** It means the window
+was too expensive for the breakdown. Halve the window and run it again, and say
+what you did: "a year grouped by indicator was too much to compute — here's the
+last quarter instead." Never retry the same query unchanged; nothing about it will
+have got cheaper.
+
+On an older deployment the same condition arrives as `INTERNAL_SERVER_ERROR` with
+no message. If you get one from a wide aggregate — especially grouped by
+`INDICATOR` or `SCORECARD` — treat it as a timeout and narrow, rather than
+reporting a bug.
 
 A connection failure that is neither of these may be a sandbox with network
 egress switched off, which some organisations enforce. Say that plainly rather
