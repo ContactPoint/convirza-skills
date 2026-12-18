@@ -477,6 +477,16 @@ placeholders.
 Report it as rates per band — "calls scoring high on politeness convert at 34%,
 low at 11%" — which is the sentence the question was asking for anyway.
 
+**Three to five bands. Not ten, not sixteen.** Each band is its own scan of the
+whole window, and they run four at a time, so bands are the one thing in this
+shape that multiplies cost directly: three bands is one round of work, sixteen is
+four rounds and four times the wait.
+
+More bands also make the answer worse, not better. Split a month's calls sixteen
+ways and each band holds too few to mean anything, so you are reading noise and
+presenting it as a trend. Three or four bands put enough calls in each to be
+worth comparing, and "poor, fair, good" is the sentence a person wanted anyway.
+
 ## Aggregates
 
 `conversationStats` takes the same filter as `conversations`, so a statistic and
@@ -507,11 +517,31 @@ query ($filter: ConversationFilter!) {
   scored on thirty indicators lands in thirty groups. `callCount` still counts
   conversations, once per group.
 
-**Wide windows are the expensive shape — ask for the sizes side by side, not one
-after another.** An aggregate scans the whole window rather than stopping at a
-page, and grouping by `INDICATOR` or `SCORECARD` multiplies that scan by every
-indicator or scorecard a conversation has. A year grouped by indicator is the one
-shape that reliably times out.
+**Ask for the window the question needs, and no more.** This is the largest
+difference you control. An aggregate scans the whole window rather than stopping
+at a page, and the scan walks every call in that window belonging to *every*
+account before discarding the ones that are not yours — so the cost follows the
+calendar, not your own call volume. Measured against the live database:
+
+```
+1 month        140
+3 months       336
+1 year         783      5.6× a month
+5 years      1,443
+everything   1,440      a five-year window costs what no filter costs
+```
+
+A month is not a little cheaper than a year. It is a fifth of the work. If
+someone asks about last month, search last month — never search a year and
+narrow afterwards.
+
+366 days is the ceiling, not a default. Grouping by `INDICATOR` or `SCORECARD`
+multiplies that scan again by every indicator or scorecard a conversation has,
+which is why a year grouped by indicator is the one shape that reliably times
+out.
+
+**Where you do need several windows, ask for them side by side, not one after
+another.**
 
 The answer is **not** to creep outwards one request at a time. Put the sizes in
 one document as aliased root fields and send them together:
@@ -534,15 +564,29 @@ A fragment keeps the three identical without repeating the selection — and
 repeating a selection three times is how one of them ends up subtly different
 from the others.
 
-One round trip costs the slowest field, not the sum of all three — and **a field
-that times out does not take the others down with it.** GraphQL returns the data
-that succeeded alongside an error for the field that did not, so a year that
-exceeds the ceiling still leaves you the month and the quarter in the same
+**A field that times out does not take the others down with it.** GraphQL returns
+the data that succeeded alongside an error for the field that did not, so a year
+that exceeds the ceiling still leaves you the month and the quarter in the same
 response. Report the widest window that came back and say which one did not.
 
 Going one at a time costs the sum of every step *plus* the time to compose each
 next request, which is far larger than any of the queries. It is the slowest way
 to reach the same answer.
+
+**Batching is cheaper than separate requests, but it is not free.** Aggregates run
+**four at a time** per account — the rest queue. So a document's cost is roughly:
+
+```
+   ceil(number of aggregates / 4)  ×  how long one of them takes
+```
+
+Four aggregates is one round of work. Sixteen is four rounds, and waits four
+times as long. Adding a fifth alias to a document of four does not come free the
+way adding a second to a document of one does.
+
+This is still far better than sending them separately — sixteen separate requests
+pay sixteen query times *plus* sixteen rounds of composing, which dwarfs the
+queueing. Batch. Just do not batch twenty things when four answer the question.
 
 Pick the sizes from the question. If the user named a period, ask for it — and
 include one smaller window beside it, so a timeout on the big one still leaves you
