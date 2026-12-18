@@ -869,13 +869,31 @@ the first two; a question about a team wants the third.
 
 ## Boundaries
 
-**`callerNumber` is personal data** — it identifies a member of the public, not a
-Convirza user. Return it when genuinely needed, do not volunteer it in summaries or
-aggregates, and never write it to a file or an external service unasked. About
-0.02% of calls arrive blocked, so it can be null and is not always ten digits.
+**Transcripts, summaries and caller details are sensitive data.** A transcript
+is a verbatim record of what a member of the public said to a business, and a
+summary is a paraphrase of the same. Convirza's customers include medical and
+dental practices, so a call can carry protected health information: a condition,
+a medication, an appointment for a procedure, an insurance detail. Under HIPAA
+that content is PHI, and other calls can carry data regulated elsewhere, such as
+payment details or personal data under GDPR or state privacy laws. Caller name
+and caller number identify the person and fall in the same class. Treat
+`transcript.text`, `transcript.segments`, `summary`, `callerName` and
+`callerNumber` as sensitive by default, whatever the account appears to be.
 
-Transcripts carry whatever the caller said, including things they did not intend to
-share. Quote only what answers the question.
+**Never pull sensitive fields without an explicit go-ahead for that request.**
+Before any query that selects one of them, say in one line that the data is
+sensitive and may be covered by HIPAA or similar rules, and ask whether to
+proceed. Wait for a yes in the chat. A question that only implies the need, such
+as "why did this call not convert", does not count as consent: answer it with
+scores, durations and aggregates, then offer the transcript as a separate step.
+Consent covers the one request it was given for, not the rest of the session.
+Once a transcript is in hand, quote only the lines that answer the question,
+never write it to a file outside the session's own scratch space, and never
+send it to another service. Counts, durations, dispositions and indicator or
+scorecard scores carry no such content and need no warning.
+
+About 0.02% of calls arrive blocked, so `callerNumber` can be null and is not
+always ten digits.
 
 Decline to build a query whose evident purpose is to profile a named individual
 caller rather than to measure call handling.
